@@ -3,13 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: DataForge — AmeriHealth Extract Marketplace API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: catalog
+    description: Unity Catalog (mock) browsing — domains, tables, columns, joins
+  - name: nlp
+    description: Natural-language rule translation
+  - name: extracts
+    description: Extract definitions, runs, and scheduling
+  - name: connections
+    description: Target SFTP connections
+  - name: dashboard
+    description: Marketplace dashboard summaries
 paths:
   /healthz:
     get:
@@ -24,6 +34,418 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /catalog/domains:
+    get:
+      operationId: listDomains
+      tags: [catalog]
+      summary: List Unity Catalog domains
+      responses:
+        "200":
+          description: Domains
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Domain"
+
+  /catalog/tables:
+    get:
+      operationId: listTables
+      tags: [catalog]
+      summary: List catalog tables, optionally filtered by domain
+      parameters:
+        - name: domain
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogTable"
+
+  /catalog/tables/{tableId}:
+    get:
+      operationId: getTable
+      tags: [catalog]
+      summary: Get a table with its columns
+      parameters:
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Table detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogTableDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /catalog/joins:
+    post:
+      operationId: suggestJoins
+      tags: [catalog]
+      summary: Suggest joins for a set of selected tables
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinSuggestionInput"
+      responses:
+        "200":
+          description: Suggested joins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JoinSuggestion"
+
+  /nlp/parse-rule:
+    post:
+      operationId: parseRule
+      tags: [nlp]
+      summary: Translate a natural-language rule into a structured rule group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NlpRuleInput"
+      responses:
+        "200":
+          description: Parsed rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleGroup"
+
+  /extracts:
+    get:
+      operationId: listExtracts
+      tags: [extracts]
+      summary: List extract definitions
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Extracts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Extract"
+    post:
+      operationId: createExtract
+      tags: [extracts]
+      summary: Create an extract definition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtractInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Extract"
+
+  /extracts/{extractId}:
+    get:
+      operationId: getExtract
+      tags: [extracts]
+      summary: Get an extract definition
+      parameters:
+        - name: extractId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Extract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Extract"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateExtract
+      tags: [extracts]
+      summary: Update an extract definition
+      parameters:
+        - name: extractId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtractUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Extract"
+    delete:
+      operationId: deleteExtract
+      tags: [extracts]
+      summary: Delete an extract definition
+      parameters:
+        - name: extractId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /extracts/{extractId}/preview:
+    get:
+      operationId: previewExtract
+      tags: [extracts]
+      summary: Preview sample rows and generated SQL for an extract
+      parameters:
+        - name: extractId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExtractPreview"
+
+  /extracts/{extractId}/run:
+    post:
+      operationId: runExtract
+      tags: [extracts]
+      summary: Generate the extract now and deliver to ADLS / SFTP
+      parameters:
+        - name: extractId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Run started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExtractRun"
+
+  /extracts/{extractId}/runs:
+    get:
+      operationId: listRuns
+      tags: [extracts]
+      summary: List run history for an extract
+      parameters:
+        - name: extractId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExtractRun"
+
+  /extracts/{extractId}/schedule:
+    put:
+      operationId: setSchedule
+      tags: [extracts]
+      summary: Set or update the Tidal (mock) schedule for an extract
+      parameters:
+        - name: extractId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleInput"
+      responses:
+        "200":
+          description: Scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Extract"
+
+  /connections:
+    get:
+      operationId: listConnections
+      tags: [connections]
+      summary: List SFTP target connections
+      responses:
+        "200":
+          description: Connections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Connection"
+    post:
+      operationId: createConnection
+      tags: [connections]
+      summary: Create an SFTP target connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+
+  /connections/{connectionId}:
+    patch:
+      operationId: updateConnection
+      tags: [connections]
+      summary: Update an SFTP target connection
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+    delete:
+      operationId: deleteConnection
+      tags: [connections]
+      summary: Delete an SFTP target connection
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /connections/{connectionId}/test:
+    post:
+      operationId: testConnection
+      tags: [connections]
+      summary: Test an SFTP target connection (mock)
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionTestResult"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Marketplace dashboard summary
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Recent extract run activity feed
+      responses:
+        "200":
+          description: Activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +456,392 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Domain:
+      type: object
+      required: [id, name, label, description, tableCount, color]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        label: { type: string }
+        description: { type: string }
+        tableCount: { type: integer }
+        color: { type: string }
+
+    Column:
+      type: object
+      required: [id, name, dataType, nullable, isPrimaryKey, isForeignKey]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        dataType: { type: string }
+        nullable: { type: boolean }
+        isPrimaryKey: { type: boolean }
+        isForeignKey: { type: boolean }
+        description: { type: ["string", "null"] }
+        classification: { type: ["string", "null"] }
+
+    CatalogTable:
+      type: object
+      required: [id, name, domain, catalog, schema, description, rowCount, columnCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        domain: { type: string }
+        catalog: { type: string }
+        schema: { type: string }
+        description: { type: string }
+        rowCount: { type: integer }
+        columnCount: { type: integer }
+        owner: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"] }
+
+    CatalogTableDetail:
+      type: object
+      required: [id, name, domain, catalog, schema, description, rowCount, columnCount, columns]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        domain: { type: string }
+        catalog: { type: string }
+        schema: { type: string }
+        description: { type: string }
+        rowCount: { type: integer }
+        columnCount: { type: integer }
+        owner: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"] }
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/Column"
+
+    JoinSuggestionInput:
+      type: object
+      required: [tableIds]
+      properties:
+        tableIds:
+          type: array
+          items: { type: string }
+
+    JoinSuggestion:
+      type: object
+      required: [id, leftTableId, leftTable, leftColumn, rightTableId, rightTable, rightColumn, joinType, confidence]
+      properties:
+        id: { type: string }
+        leftTableId: { type: string }
+        leftTable: { type: string }
+        leftColumn: { type: string }
+        rightTableId: { type: string }
+        rightTable: { type: string }
+        rightColumn: { type: string }
+        joinType: { type: string }
+        confidence: { type: number }
+
+    NlpRuleInput:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        tableIds:
+          type: array
+          items: { type: string }
+
+    RuleCondition:
+      type: object
+      required: [id, field, operator, value]
+      properties:
+        id: { type: string }
+        field: { type: string }
+        operator: { type: string }
+        value: { type: string }
+        dataType: { type: ["string", "null"] }
+
+    RuleGroup:
+      type: object
+      required: [id, logic, conditions]
+      properties:
+        id: { type: string }
+        logic: { type: string }
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleCondition"
+        explanation: { type: ["string", "null"] }
+
+    ExtractColumn:
+      type: object
+      required: [tableId, table, column, dataType]
+      properties:
+        tableId: { type: string }
+        table: { type: string }
+        column: { type: string }
+        dataType: { type: string }
+        alias: { type: ["string", "null"] }
+
+    Join:
+      type: object
+      required: [leftTable, leftColumn, rightTable, rightColumn, joinType]
+      properties:
+        leftTable: { type: string }
+        leftColumn: { type: string }
+        rightTable: { type: string }
+        rightColumn: { type: string }
+        joinType: { type: string }
+
+    Schedule:
+      type: object
+      required: [frequency, enabled]
+      properties:
+        frequency: { type: string }
+        time: { type: ["string", "null"] }
+        dayOfWeek: { type: ["string", "null"] }
+        cron: { type: ["string", "null"] }
+        enabled: { type: boolean }
+        tidalJobId: { type: ["string", "null"] }
+
+    Delivery:
+      type: object
+      required: [format, adlsPath]
+      properties:
+        format: { type: string }
+        adlsPath: { type: string }
+        connectionId: { type: ["string", "null"] }
+        sftpPath: { type: ["string", "null"] }
+
+    Extract:
+      type: object
+      required: [id, name, description, status, domains, tables, columns, joins, ruleGroups, createdAt, updatedAt, owner]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        status: { type: string }
+        domains:
+          type: array
+          items: { type: string }
+        tables:
+          type: array
+          items: { type: string }
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractColumn"
+        joins:
+          type: array
+          items:
+            $ref: "#/components/schemas/Join"
+        ruleGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleGroup"
+        schedule:
+          oneOf:
+            - $ref: "#/components/schemas/Schedule"
+            - type: "null"
+        delivery:
+          oneOf:
+            - $ref: "#/components/schemas/Delivery"
+            - type: "null"
+        createdAt: { type: string }
+        updatedAt: { type: string }
+        owner: { type: string }
+        lastRunStatus: { type: ["string", "null"] }
+        lastRunAt: { type: ["string", "null"] }
+
+    ExtractInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        domains:
+          type: array
+          items: { type: string }
+        tables:
+          type: array
+          items: { type: string }
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractColumn"
+        joins:
+          type: array
+          items:
+            $ref: "#/components/schemas/Join"
+        ruleGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleGroup"
+        delivery:
+          oneOf:
+            - $ref: "#/components/schemas/Delivery"
+            - type: "null"
+
+    ExtractUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        status: { type: string }
+        domains:
+          type: array
+          items: { type: string }
+        tables:
+          type: array
+          items: { type: string }
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractColumn"
+        joins:
+          type: array
+          items:
+            $ref: "#/components/schemas/Join"
+        ruleGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleGroup"
+        delivery:
+          oneOf:
+            - $ref: "#/components/schemas/Delivery"
+            - type: "null"
+
+    ScheduleInput:
+      type: object
+      required: [frequency, enabled]
+      properties:
+        frequency: { type: string }
+        time: { type: ["string", "null"] }
+        dayOfWeek: { type: ["string", "null"] }
+        cron: { type: ["string", "null"] }
+        enabled: { type: boolean }
+
+    ExtractPreview:
+      type: object
+      required: [sql, columns, rows, rowCount]
+      properties:
+        sql: { type: string }
+        columns:
+          type: array
+          items: { type: string }
+        rows:
+          type: array
+          items:
+            type: array
+            items: { type: string }
+        rowCount: { type: integer }
+
+    ExtractRun:
+      type: object
+      required: [id, extractId, status, startedAt, rowCount]
+      properties:
+        id: { type: string }
+        extractId: { type: string }
+        status: { type: string }
+        startedAt: { type: string }
+        finishedAt: { type: ["string", "null"] }
+        rowCount: { type: integer }
+        fileSizeBytes: { type: ["integer", "null"] }
+        adlsPath: { type: ["string", "null"] }
+        sftpDelivered: { type: boolean }
+        triggeredBy: { type: string }
+        durationMs: { type: ["integer", "null"] }
+        message: { type: ["string", "null"] }
+
+    Connection:
+      type: object
+      required: [id, name, host, port, username, remotePath, status, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string }
+        remotePath: { type: string }
+        authMethod: { type: string }
+        status: { type: string }
+        createdAt: { type: string }
+        lastTestedAt: { type: ["string", "null"] }
+
+    ConnectionInput:
+      type: object
+      required: [name, host, username, remotePath]
+      properties:
+        name: { type: string, minLength: 1 }
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string }
+        remotePath: { type: string }
+        authMethod: { type: string }
+
+    ConnectionUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string }
+        remotePath: { type: string }
+        authMethod: { type: string }
+
+    ConnectionTestResult:
+      type: object
+      required: [success, message, latencyMs]
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+        latencyMs: { type: integer }
+
+    DashboardSummary:
+      type: object
+      required: [totalExtracts, activeSchedules, runsToday, totalRowsDelivered, domainBreakdown, statusBreakdown]
+      properties:
+        totalExtracts: { type: integer }
+        activeSchedules: { type: integer }
+        runsToday: { type: integer }
+        totalRowsDelivered: { type: integer }
+        connectionCount: { type: integer }
+        successRate: { type: number }
+        domainBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/DomainCount"
+        statusBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusCount"
+
+    DomainCount:
+      type: object
+      required: [domain, label, count, color]
+      properties:
+        domain: { type: string }
+        label: { type: string }
+        count: { type: integer }
+        color: { type: string }
+
+    StatusCount:
+      type: object
+      required: [status, count]
+      properties:
+        status: { type: string }
+        count: { type: integer }
+
+    ActivityItem:
+      type: object
+      required: [id, extractId, extractName, status, timestamp, rowCount]
+      properties:
+        id: { type: string }
+        extractId: { type: string }
+        extractName: { type: string }
+        status: { type: string }
+        timestamp: { type: string }
+        rowCount: { type: integer }
+        triggeredBy: { type: string }

@@ -1,0 +1,2 @@
+- [DataForge app](dataforge.md) — internal data-extract marketplace; mocked Unity Catalog/Tidal/ADLS/SFTP; contract-first OpenAPI codegen.
+- [React hooks before early return](react-hooks-early-return.md) — never call hooks (e.g. useSensors) inline in JSX that sits after a conditional return.
